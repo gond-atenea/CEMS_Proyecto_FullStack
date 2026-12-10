@@ -86,6 +86,22 @@ Branch / commit: lesson-05 / ______ · `dotnet test` result: discovered ___ / pa
 | NFR-USA-002, NFR-ACC-001–003, NFR-COM-002 | Labeled controls, validation summary + field messages, responsive `site.css` | Keyboard focus, narrow viewport, retained values — _____ | **IMPLEMENTED—UNVERIFIED** | |
 | FR-SRH-009, FR-ACC-001–007, AC-010 | Inherited catalog + Identity suites | Full `dotnet test` (catalog, auth, organizer) — _____ | **PARTIAL** | |
 
+## Lesson 06 — Event Lifecycle, Business Rules, and Protected Mutations
+
+Branch / commit: lesson-06 / ______ · Fixed test clock 2026-04-15 12:00 (UTC−04). `dotnet test` result: discovered ___ / passed ___ / failed ___ / skipped ___ (date: ____ ). No new migration.
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| UC-005, FR-EVT-007, BR-EVT-002 | `EventsController.Publish` (POST, antiforgery, owner query, Draft + `StartDateTime > now`); Publish form in `Manage.cshtml` | `Publish_OwnedFutureDraft_UpdatesStateAndPublicDiscovery` — _____ ; `Publish_RejectedStatesOrTimes_NeverWrite` (published, cancelled, at-start, past-start) — _____ | **IMPLEMENTED—UNVERIFIED** | Exact start time is refused (strict comparison). |
+| FR-EVT-008, BR-EVT-005, FR-SRH-001–002, FR-SRH-009 | Inherited `Index` (Published + upcoming, search, Category, 10/25/50) | Same Publish test: Event absent → present → absent in `/Events?search=…&pageSize=25` — _____ | **IMPLEMENTED—UNVERIFIED** | Public catalog unchanged. |
+| FR-EVT-009, BR-EVT-006 | `EventsController.Cancel` (Published + before start) | `Cancel_RefusesIneligibleStateOrStart` (draft, cancelled, at-start, past-start) — _____ | **IMPLEMENTED—UNVERIFIED** | Refusals redirect with `error-message`; row unchanged. |
+| FR-EVT-010, FR-SRH-008, BR-EVT-007 | Cancel keeps the row; `Details` accepts Published or Cancelled and shows "This Event has been cancelled." | Publish test: Cancelled Details HTTP 200 with notice — _____ ; republish refused (`Publish_…("cancelled")`) — _____ | **IMPLEMENTED—UNVERIFIED** | Cancelled is terminal; Draft Details still 404. |
+| FR-EVT-011, BR-EVT-008 | `Delete` GET (read-only confirmation) + `DeleteConfirmed` POST (owner + Draft) | `Delete_ConfirmationGetIsSafe_AndPostDeletesDraft` — _____ ; `Delete_RefusesPublishedCancelledAndForeign` — _____ | **PARTIAL** | Zero-current-Registration condition added in Lesson 07. |
+| FR-EVT-004, FR-EVT-006, BR-EVT-009–010 | Edit GET/POST accept owned Draft or Published; Cancelled → refusal redirect | `Edit_Published_ValidAndInvalidChanges` — _____ ; `Edit_CancelledIsRefused` — _____ ; `Edit_ForeignOrIneligibleEvent_DoesNotMutate` (foreign, cancelled) — _____ | **PARTIAL** | Capacity floor (current Registrations) added in Lesson 07. |
+| FR-EVT-005, FR-ACC-006, BR-AUT-001–002, BR-AUT-004, NFR-SEC-001, NFR-SEC-003 | `[Authorize(Roles = Organizer)]` + owner query on every command; `[ValidateAntiForgeryToken]` | `LifecyclePosts_RequireRoleAndAntiforgery` (Publish, Cancel, DeleteConfirmed, Edit) — _____ ; `Lifecycle_ForeignOwnerCannotMutate` (Publish, Cancel) — _____ | **IMPLEMENTED—UNVERIFIED** | Anonymous → Login; Participant → AccessDenied; no token → 400; foreign ID → 404. |
+| NFR-USA-003–004, NFR-ACC-001–003 | Delete confirmation page; `TempData` `status-message` (role=status) / `error-message` (role=alert) | Keyboard, focus and narrow-viewport checks — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-REL-001–002, AC-003, AC-005, AC-009–010 | Guarded mutations + row snapshots before/after | Full `dotnet test` — _____ | **PARTIAL** | Registration/capacity coverage in Lesson 07. |
+
 ## Planned (later lessons)
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |

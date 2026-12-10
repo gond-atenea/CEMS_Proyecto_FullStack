@@ -138,13 +138,17 @@ public class EventsController : Controller
 		return View(viewModel);
 	}
 
+	[HttpGet]
 	public async Task<IActionResult> Details(int id)
 	{
+		// Direct links work for Published and (previously Published) Cancelled Events.
+		// Drafts and missing IDs keep the controlled 404.
 		var eventItem = await _context.Events
 			.AsNoTracking()
 			.Include(item => item.Category)
 			.Include(item => item.Organizer)
-			.SingleOrDefaultAsync(item => item.Id == id && item.Status == EventStatus.Published);
+			.SingleOrDefaultAsync(item => item.Id == id &&
+				(item.Status == EventStatus.Published || item.Status == EventStatus.Cancelled));
 
 		if (eventItem is null)
 		{
@@ -233,6 +237,7 @@ public class EventsController : Controller
 		_context.Events.Add(eventItem);
 		await _context.SaveChangesAsync();
 
+		TempData["StatusMessage"] = $"{eventItem.Title} was created as a Draft.";
 		return RedirectToAction(nameof(Manage));
 	}
 
@@ -247,10 +252,22 @@ public class EventsController : Controller
 			return Challenge();
 		}
 
-		var eventItem = await _context.Events.AsNoTracking().FirstOrDefaultAsync(eventItem =>
-			eventItem.Id == id && eventItem.OrganizerId == organizer.Id && eventItem.Status == EventStatus.Draft);
+		var eventItem = await _context.Events
+			.AsNoTracking()
+			.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
 
 		if (eventItem is null)
+		{
+			return EventNotFound();
+		}
+
+		if (eventItem.Status == EventStatus.Cancelled)
+		{
+			TempData["ErrorMessage"] = "A Cancelled Event can no longer be edited.";
+			return RedirectToAction(nameof(Manage));
+		}
+
+		if (eventItem.Status != EventStatus.Draft && eventItem.Status != EventStatus.Published)
 		{
 			return EventNotFound();
 		}
@@ -283,11 +300,21 @@ public class EventsController : Controller
 			return Challenge();
 		}
 
-		// Re-query ownership and Draft eligibility at mutation time.
-		var eventItem = await _context.Events.FirstOrDefaultAsync(eventItem =>
-			eventItem.Id == id && eventItem.OrganizerId == organizer.Id && eventItem.Status == EventStatus.Draft);
+		// Re-query ownership and current status at mutation time.
+		var eventItem = await _context.Events.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
 
 		if (eventItem is null)
+		{
+			return EventNotFound();
+		}
+
+		if (eventItem.Status == EventStatus.Cancelled)
+		{
+			TempData["ErrorMessage"] = "A Cancelled Event can no longer be edited.";
+			return RedirectToAction(nameof(Manage));
+		}
+
+		if (eventItem.Status != EventStatus.Draft && eventItem.Status != EventStatus.Published)
 		{
 			return EventNotFound();
 		}
@@ -300,6 +327,7 @@ public class EventsController : Controller
 			return View(model);
 		}
 
+		// Apply validated editable fields only; owner, status and CreatedAt stay server-controlled.
 		eventItem.Title = model.Title.Trim();
 		eventItem.Description = model.Description.Trim();
 		eventItem.CategoryId = model.CategoryId!.Value;
@@ -310,6 +338,113 @@ public class EventsController : Controller
 
 		await _context.SaveChangesAsync();
 
+		TempData["StatusMessage"] = $"{eventItem.Title} was updated.";
+		return RedirectToAction(nameof(Manage));
+	}
+
+	// ---------------------------------------------------------------------
+	// Lifecycle commands (POST + antiforgery + role + ownership + state + time)
+	// ---------------------------------------------------------------------
+
+	[HttpPost]
+	[Authorize(Roles = RoleNames.Organizer)]
+	[ValidateAntiForgeryToken]
+	public async Task<IActionResult> Publish(int id)
+	{
+		var organizer = await _userManager.GetUserAsync(User);
+		if (organizer is null) return Challenge();
+
+		var eventItem = await _context.Events.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
+		if (eventItem is null) return EventNotFound();
+
+		if (eventItem.Status != EventStatus.Draft)
+		{
+			TempData["ErrorMessage"] = "Only a Draft Event can be published.";
+			return RedirectToAction(nameof(Manage));
+		}
+
+		var now = _timeProvider.GetLocalNow().DateTime;
+		if (eventItem.StartDateTime <= now)
+		{
+			TempData["ErrorMessage"] = "A Draft Event can be published only before its start date and time.";
+			return RedirectToAction(nameof(Manage));
+		}
+
+		eventItem.Status = EventStatus.Published;
+		await _context.SaveChangesAsync();
+		TempData["StatusMessage"] = $"{eventItem.Title} was published.";
+		return RedirectToAction(nameof(Manage));
+	}
+
+	[HttpPost]
+	[Authorize(Roles = RoleNames.Organizer)]
+	[ValidateAntiForgeryToken]
+	public async Task<IActionResult> Cancel(int id)
+	{
+		var organizer = await _userManager.GetUserAsync(User);
+		if (organizer is null) return Challenge();
+
+		var eventItem = await _context.Events.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
+		if (eventItem is null) return EventNotFound();
+
+		if (eventItem.Status != EventStatus.Published)
+		{
+			TempData["ErrorMessage"] = "Only a Published Event can be cancelled.";
+			return RedirectToAction(nameof(Manage));
+		}
+
+		var now = _timeProvider.GetLocalNow().DateTime;
+		if (eventItem.StartDateTime <= now)
+		{
+			TempData["ErrorMessage"] = "A Published Event can be cancelled only before it starts.";
+			return RedirectToAction(nameof(Manage));
+		}
+
+		// Cancellation preserves the record; only the status changes.
+		eventItem.Status = EventStatus.Cancelled;
+		await _context.SaveChangesAsync();
+		TempData["StatusMessage"] = $"{eventItem.Title} was cancelled.";
+		return RedirectToAction(nameof(Manage));
+	}
+
+	[HttpGet]
+	[Authorize(Roles = RoleNames.Organizer)]
+	public async Task<IActionResult> Delete(int id)
+	{
+		var organizer = await _userManager.GetUserAsync(User);
+		if (organizer is null) return Challenge();
+
+		// Read-only confirmation: no tracking, no mutation.
+		var eventItem = await _context.Events
+			.AsNoTracking()
+			.Include(item => item.Category)
+			.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id && item.Status == EventStatus.Draft);
+
+		if (eventItem is null) return EventNotFound();
+
+		return View(eventItem);
+	}
+
+	[HttpPost]
+	[Authorize(Roles = RoleNames.Organizer)]
+	[ValidateAntiForgeryToken]
+	public async Task<IActionResult> DeleteConfirmed(int id)
+	{
+		var organizer = await _userManager.GetUserAsync(User);
+		if (organizer is null) return Challenge();
+
+		var eventItem = await _context.Events.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
+		if (eventItem is null) return EventNotFound();
+
+		if (eventItem.Status != EventStatus.Draft)
+		{
+			TempData["ErrorMessage"] = "Only a Draft Event can be permanently deleted.";
+			return RedirectToAction(nameof(Manage));
+		}
+
+		_context.Events.Remove(eventItem);
+		await _context.SaveChangesAsync();
+		TempData["StatusMessage"] = $"{eventItem.Title} was permanently deleted.";
 		return RedirectToAction(nameof(Manage));
 	}
 
