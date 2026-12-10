@@ -5,14 +5,40 @@ Course Project #1 — server-rendered ASP.NET Core MVC application.
 ## Prerequisites
 
 - .NET 10.x SDK
+- SQL Server Express **LocalDB** (Windows) — check with `sqllocaldb info MSSQLLocalDB`
+  - macOS/Linux: use an instructor-approved SQL Server endpoint instead.
 
-## Run from the solution folder
+## First-time setup (from the solution folder)
+
+Restore the local EF Core CLI tool (`dotnet-ef` 10.0.13):
+
+```cmd
+dotnet tool restore
+```
+
+Store the Development connection string in User Secrets (never in `appsettings.json`):
+
+```cmd
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=CampusEventsDb;Trusted_Connection=True;MultipleActiveResultSets=true" --project src\CampusEvents
+```
+
+Apply the EF Core migrations to create the database schema:
+
+```cmd
+dotnet ef database update --project src\CampusEvents --startup-project src\CampusEvents -- --environment Development
+```
+
+In Development, the application seeds sample Categories, an organizer and five sample Events on startup.
+
+## Build, test and run
 
 ```cmd
 dotnet build
 dotnet test
 dotnet run --project src/CampusEvents
 ```
+
+The tests create their own temporary `CemsL02Test_<GUID>` databases on `(localdb)\MSSQLLocalDB`, apply the migrations and delete only those databases afterwards. To use another SQL Server for tests, set `CEMS_TEST_SQLSERVER` to a connection string that targets the `master` database.
 
 If you want to use HTTPS run:
 
@@ -36,4 +62,7 @@ Open the URL printed by the application and select Events.
 
 ## Current scope
 
-The application serves Home, Privacy, and Events pages through MVC, with shared navigation, project-owned CSS, and a controller-provided event title. It also includes an xUnit test project.
+- `/Events` lists Published upcoming Events from SQL Server in chronological order (start time, then Id).
+- `/Events/Details/{id}` shows a Published Event with its Category, Organizer, schedule and configured capacity; missing or non-Published Events return a controlled HTTP 404 page.
+- Relational model: `Event`, `Category`, `ApplicationUser` (organizer reference), with foreign keys, restricted deletes and check constraints (start before end, capacity > 0).
+- xUnit tests run against isolated, migration-created SQL Server databases with a fixed test clock.
