@@ -62,7 +62,7 @@ Open the URL printed by the application and select Events.
 
 ## Current scope
 
-- `/Events` lists Published upcoming Events from SQL Server in chronological order (start time, then Id).
+- `/Events` lists Published upcoming Events from SQL Server in chronological order (start time, then Id), with title/location search, Category filter and pagination (10, 25 or 50 per page; default 10). Links keep the active criteria; an explicitly invalid `pageSize` returns HTTP 400 with an explanatory page.
 - `/Events/Details/{id}` shows a Published Event with its Category, Organizer, schedule and configured capacity; missing or non-Published Events return a controlled HTTP 404 page.
 - Relational model: `Event`, `Category`, `ApplicationUser` (organizer reference), with foreign keys, restricted deletes and check constraints (start before end, capacity > 0).
-- xUnit tests run against isolated, migration-created SQL Server databases with a fixed test clock.
+- xUnit tests run against isolated, migration-created SQL Server databases with a fixed test clock, including HTTP-level tests through `WebApplicationFactory`.

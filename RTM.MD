@@ -33,11 +33,29 @@ Test environment: Windows, SQL Server Express LocalDB `(localdb)\MSSQLLocalDB`, 
 | NFR-PER-001–002 | Composed query in `EventsController.Index` | `ToQueryString()` and `Microsoft.EntityFrameworkCore.Database.Command` logs — _____ | **PARTIAL** | Eligibility in SQL; result count still unbounded (pagination in Lesson 03). |
 | AC-001 / AC-005 / AC-008–011 / AC-013 | Models, migration, queries, tests, README setup | Migration/restart observations, test output, browser checks, README — _____ | **PARTIAL** | |
 
+## Lesson 03 — Search, Filtering, Pagination, and View-Specific Models
+
+Test environment: Windows, SQL Server Express LocalDB `(localdb)\MSSQLLocalDB`, isolated `CemsL02Test_<GUID>` databases, fixed clock 2026-04-15 12:00 (UTC−04). `dotnet test` result: discovered ___ / passed ___ / failed ___ / skipped ___ (date: ____ ).
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| UC-001 | `EventsController.Index` (search, Category, page, pageSize) and retained `Details` | Browser catalog and Details scenarios — _____ | **PARTIAL** | Registration availability and Cancelled direct-link Details remain open. |
+| FR-SRH-001–002 | `EventsController.Index` base predicate + `OrderBy(StartDateTime).ThenBy(Id)` | `Index_ReturnsPublishedUpcomingEventsInChronologicalOrder` — _____ ; `Index_Pagination_UsesAllowedSizesAndStablePageBoundaries` ordering assertion — _____ | **IMPLEMENTED—UNVERIFIED** | Eligibility kept in every search and page. |
+| FR-SRH-003 | `EventsController.Details`; `Views/Events/Details.cshtml` | `Details_DraftOrMissing_ReturnsEventNotFoundWith404` — _____ ; Details link walk — _____ | **IMPLEMENTED—UNVERIFIED** | Unchanged from Lesson 02. |
+| FR-SRH-004 / FR-SRH-008 | Details scope | Availability and Cancelled direct-link behavior pending | **PARTIAL** | |
+| FR-SRH-005–006 | Title/location `Contains` + Category `Where` in `Index`; GET form in `Views/Events/Index.cshtml` | `Index_SearchAndCategory_ReturnsOnlyMatchingPublicEvents` — _____ ; browser: `Library`, `Student Center`, Academic, Library+Career — _____ | **IMPLEMENTED—UNVERIFIED** | Filters intersect with AND; never broaden eligibility. |
+| FR-SRH-007 | Empty-state branch in `Index.cshtml` | `Index_NoPublicMatches_NormalizesPageAndReturnsEmptyState` — _____ ; `/Events?search=unmatched-value` HTTP 200 — _____ | **IMPLEMENTED—UNVERIFIED** | No range text or page links on zero matches. |
+| FR-SRH-009 | `CountAsync` before `Skip/Take`; `EventSearchViewModel`; First/Previous/Next/Last links | Pagination theory (10/25/50) — _____ ; browser checks with 54-row practice dataset — _____ | **IMPLEMENTED—UNVERIFIED** | Links preserve search, Category and page size; form resets to page 1. |
+| SRS §11 (public catalog page boundaries) | Page normalization in `Index` | `Index_PageNumber_NormalizesAgainstFilteredMatches` (4 cases) — _____ ; `EventsHttpTests` `page=abc` — _____ | **IMPLEMENTED—UNVERIFIED** | Missing/malformed/zero/negative → 1; above range → last filtered page. |
+| pageSize contract (10/25/50, HTTP 400) | `AllowedPageSizes`; `ErrorPageViewModel`; `Views/Shared/BadRequest.cshtml` | `Index_UnsupportedPageSize_ReturnsBadRequestViewAnd400` (3 cases) — _____ ; `EventsHttpTests` `pageSize=abc`, `pageSize=0` — _____ | **IMPLEMENTED—UNVERIFIED** | Explicit invalid size → 400 with HTML explanation. |
+| NFR-PER-002 | Composed query; `Take(pageSize)` ≤ 50 rows | SQL log shows `WHERE`, `ORDER BY`, `OFFSET … FETCH` — _____ | **PARTIAL** | No measured performance evidence yet. |
+| NFR-ACC-001–003 / NFR-COM-002 | Labels, `<nav aria-label>`, `site.css` responsive grid | Keyboard and narrow-viewport inspection — _____ | **PARTIAL** | |
+| AC-001 / AC-010 | Catalog and automated checks | Full acceptance evidence | **PARTIAL** | Final-system acceptance remains open. |
+
 ## Planned (later lessons)
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
 | --- | --- | --- | --- | --- |
-| FR-SRH-009 | Planned: `EventsController.Index`, `EventSearchViewModel`, pagination CSS | Planned page-boundary, count and retained-filter checks | **PLANNED** — Lesson 3 | CR-003. Public catalog only. |
 | FR-REG-004, BR-REG-003 | Planned: registration workflow with capacity enforcement | Planned capacity and final-seat regression evidence | **PLANNED** — Lesson 7 | |
 | BR-AUT-004, FR-ADM-001 | Planned: server-enforced Organizer/Administrator operations | Planned authorization and ownership regression scenarios | **PLANNED** — Lessons 4–8 | |
 | FR-ADM-003, UC-008 | Planned: `AdminController.Events`, `AdminEventsViewModel`, `Views/Admin/Events.cshtml` | Planned checks for 0, 10, 11, 50+ rows, invalid page size, page retention | **PLANNED** — Lesson 8 | CR-005 (proposed). |

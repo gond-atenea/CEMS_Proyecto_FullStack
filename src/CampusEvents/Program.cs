@@ -1,4 +1,5 @@
 using CampusEvents.Data;
+using CampusEvents.Models;
 using Microsoft.EntityFrameworkCore;
 
 // Services registration
@@ -47,3 +48,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.Run();
+
+// Exposes the entry point to WebApplicationFactory<Program> in the HTTP tests.
+public partial class Program { }
