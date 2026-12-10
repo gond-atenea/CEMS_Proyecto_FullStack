@@ -52,6 +52,26 @@ Test environment: Windows, SQL Server Express LocalDB `(localdb)\MSSQLLocalDB`, 
 | NFR-ACC-001–003 / NFR-COM-002 | Labels, `<nav aria-label>`, `site.css` responsive grid | Keyboard and narrow-viewport inspection — _____ | **PARTIAL** | |
 | AC-001 / AC-010 | Catalog and automated checks | Full acceptance evidence | **PARTIAL** | Final-system acceptance remains open. |
 
+## Lesson 04 — Identity, Authentication, Roles, and Protected Access
+
+Branch / commit: lesson-04 / ______ · Target: net10.0 · Database: Windows LocalDB (Development `CampusEventsDb`; tests use isolated `CemsL02Test_<GUID>` databases).
+`dotnet test` result: discovered ___ / passed ___ / failed ___ / skipped ___ (date: ____ ).
+Migration upgrade check (`AddIdentityAuthentication`): `seed-organizer-001` preserved — ___ ; `Events.OrganizerId` unchanged — ___ ; no `DropTable("AspNetUsers")` — ___ .
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| UC-002, FR-ACC-001–002 | `AccountController.Register`, `RegisterViewModel`, Identity store (`RequireUniqueEmail`) | `AuthenticationHttpTests.DuplicateRegistration_IsRejectedWithoutCreatingSecondAccount` — _____ ; browser register + duplicate — _____ | **IMPLEMENTED—UNVERIFIED** | Registration does not sign in automatically; confirmation shown on `/Events`. |
+| FR-ACC-003–004 | `AccountController.Login`, `SignInManager.PasswordSignInAsync` | `AuthenticatedParticipant_WithIdentityCookie_CanAccessParticipantPage` — _____ ; `UnknownEmail_AndWrongPassword_ShowSameGenericLoginError` — _____ | **IMPLEMENTED—UNVERIFIED** | Same `Invalid login attempt.` for unknown email and wrong password. |
+| FR-ACC-005, NFR-SEC-003 | Logout POST with `[ValidateAntiForgeryToken]`; antiforgery on all account forms | `Logout_RejectsMissingToken_ThenEndsSignedInSession` — _____ | **IMPLEMENTED—UNVERIFIED** | Tokenless POST → 400; valid POST ends the session. |
+| FR-ACC-006, BR-AUT-001 | `ParticipantController` `[Authorize]`; `UseAuthentication` before `UseAuthorization` | `Anonymous_ParticipantRequest_RedirectsToLoginWithLocalReturnUrl` — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| FR-ACC-007 | `Url.IsLocalUrl` + `LocalRedirect` in Login | `ExternalReturnUrl_FallsBackToLocalEventsPage` — _____ ; browser `?returnUrl=https://attacker.example/` — _____ | **IMPLEMENTED—UNVERIFIED** | Open-redirect protection. |
+| BR-AUT-003–004, NFR-SEC-001 | `RoleNames`; `[Authorize(Roles = …)]`; `IdentitySeedData` (Development) | `AuthenticatedParticipant_RoleProtectedProbe_IsDenied` (403) — _____ ; `OrganizerRole_AllowsTestOnlyProtectedEndpoint` (200) — _____ | **IMPLEMENTED—UNVERIFIED** | Role enforced on the server, not by navigation visibility. |
+| NFR-SEC-002 | ASP.NET Core Identity password hashing; password policy (8+, digit, upper, lower) | Source review; `PasswordHash` column populated — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-SEC-004 | Seed account credentials and connection string in User Secrets only | `git diff` / staged-file review shows no secrets — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-SEC-005 | AccessDenied page (403), generic errors | Browser `/Account/AccessDenied` — _____ | **PARTIAL** | Global exception handling reviewed in a later lesson. |
+| NFR-USA-002, NFR-ACC-001–003 | Labeled Register/Login forms, validation summary and field messages | Keyboard + narrow viewport check — _____ | **PARTIAL** | |
+| AC-002, AC-010 | 8 authentication HTTP tests + retained catalog suite | Full `dotnet test` — _____ | **PARTIAL** | |
+
 ## Planned (later lessons)
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |

@@ -22,13 +22,22 @@ Store the Development connection string in User Secrets (never in `appsettings.j
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=CampusEventsDb;Trusted_Connection=True;MultipleActiveResultSets=true" --project src\CampusEvents
 ```
 
+Configure the two Development classroom accounts (choose your own strong passwords: 8+ characters with upper, lower and a digit; never commit them):
+
+```cmd
+dotnet user-secrets set "SeedAccounts:Administrator:Email" "admin@campus.local" --project src\CampusEvents
+dotnet user-secrets set "SeedAccounts:Administrator:Password" "<your-admin-password>" --project src\CampusEvents
+dotnet user-secrets set "SeedAccounts:Organizer:Email" "organizer@campus.local" --project src\CampusEvents
+dotnet user-secrets set "SeedAccounts:Organizer:Password" "<your-organizer-password>" --project src\CampusEvents
+```
+
 Apply the EF Core migrations to create the database schema:
 
 ```cmd
 dotnet ef database update --project src\CampusEvents --startup-project src\CampusEvents -- --environment Development
 ```
 
-In Development, the application seeds sample Categories, an organizer and five sample Events on startup.
+In Development, the application seeds sample Categories, an organizer and five sample Events on startup, then creates the `Organizer` and `Administrator` roles and the two classroom accounts from User Secrets.
 
 ## Build, test and run
 
@@ -65,4 +74,5 @@ Open the URL printed by the application and select Events.
 - `/Events` lists Published upcoming Events from SQL Server in chronological order (start time, then Id), with title/location search, Category filter and pagination (10, 25 or 50 per page; default 10). Links keep the active criteria; an explicitly invalid `pageSize` returns HTTP 400 with an explanatory page.
 - `/Events/Details/{id}` shows a Published Event with its Category, Organizer, schedule and configured capacity; missing or non-Published Events return a controlled HTTP 404 page.
 - Relational model: `Event`, `Category`, `ApplicationUser` (organizer reference), with foreign keys, restricted deletes and check constraints (start before end, capacity > 0).
+- Accounts (ASP.NET Core Identity): Register, Login, Logout (antiforgery-protected POST), AccessDenied, and the protected `/Participant` page. Roles: `Organizer`, `Administrator`; every signed-in user has Participant capabilities.
 - xUnit tests run against isolated, migration-created SQL Server databases with a fixed test clock, including HTTP-level tests through `WebApplicationFactory`.
