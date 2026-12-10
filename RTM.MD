@@ -118,9 +118,22 @@ Branch / commit: lesson-07 / ______ · Migration `AddParticipantRegistrations` (
 | AC-004 | Register, Mine, Cancel end-to-end | Browser + database scenarios — _____ | **IMPLEMENTED—UNVERIFIED** | |
 | AC-010 | Cumulative suite incl. registration eligibility/capacity and authorization tests | Full `dotnet test` — _____ | **PARTIAL** | |
 
-## Planned (later lessons)
+## Lesson 08 — Organizer Oversight and Administrator Workflows
+
+Branch / commit: lesson-08 / ______ · Migration `EnforceCategoryNameUniqueness` (`Categories.Name` → `nvarchar(100)`, collation `SQL_Latin1_General_CP1_CI_AS`, unique `IX_Categories_Name`) — preflight duplicate/length queries ___ ; inspected ___ ; applied ___ . `dotnet test` result: discovered ___ / passed ___ / failed ___ / skipped ___ (date: ____ ).
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
 | --- | --- | --- | --- | --- |
-| BR-AUT-004, FR-ADM-001 | Planned: server-enforced Organizer/Administrator operations | Planned authorization and ownership regression scenarios | **PLANNED** — Lessons 4–8 | |
-| FR-ADM-003, UC-008 | Planned: `AdminController.Events`, `AdminEventsViewModel`, `Views/Admin/Events.cshtml` | Planned checks for 0, 10, 11, 50+ rows, invalid page size, page retention | **PLANNED** — Lesson 8 | CR-005 (proposed). |
+| UC-006, FR-REG-009, FR-REG-010 | `EventsController.Registrations` (`[Authorize(Roles = Organizer)]`, Event predicate `owner OR Administrator`), `OrganizerRegistrationViewModel`, `Views/Events/Registrations.cshtml`; link on every owned Manage card | `OrganizerOversight_OwnerForeignAndDualRoleScopesAreEnforced` — _____ ; `RegistrationLinks_ReflectIndependentRolesAndOwnerScope` — _____ | **IMPLEMENTED—UNVERIFIED** | Foreign Event → 404 with no participant data; Administrator-only cannot use this Organizer endpoint. |
+| FR-ADM-001, BR-AUT-003, BR-AUT-004 | Class-level `[Authorize(Roles = Administrator)]` on `AdminController`, `AdminUsersController`, `AdminCategoriesController` | `AdminRoutes_RequireAdministrator` (4 routes) — _____ | **IMPLEMENTED—UNVERIFIED** | Navigation link is discoverability only. |
+| FR-ADM-002, UC-007 | `AdminUsersController.GrantOrganizer` / `RemoveOrganizer` (existing users, Organizer role only) | `OrganizerRole_GrantAndRemoveChangeMembershipOnly` — _____ | **IMPLEMENTED—UNVERIFIED** | New session reflects the change; `Event.OrganizerId` unchanged. |
+| FR-ADM-003, UC-008 | `AdminController.Events`: all owners/statuses, `(StartDateTime, Id)` order, `CountAsync` + `Skip/Take`, 10/25/50, HTTP 400 for invalid size, page normalization | `AdminEvents_EmptyAndFirstPageBoundaries_AreExplicit` (0, 1, 10, 11) — _____ ; `AdminEvents_PaginatesAcrossAllOwnersAndStatuses_WithStablePageState` (57 Events) — _____ | **IMPLEMENTED—UNVERIFIED** | CR-005. Page state kept after cancellation (`page=2&pageSize=25`). |
+| FR-ADM-004, FR-EVT-010, UC-008 | `AdminController.CancelEvent` (POST, antiforgery, Published + `StartDateTime > now`) | `AdminCancel_FuturePublishedOtherOwnersEvent_RetainsOrganizerId` — _____ ; `AdminCancel_MissingAntiforgeryTokenIsRejected` — _____ ; `AdminCancel_RejectsInvalidStateAndTime` (4) — _____ | **IMPLEMENTED—UNVERIFIED** | Status changes only; owner retained. Event-row lock with Edit in Lesson 09. |
+| FR-ADM-005, FR-ADM-006, BR-CAT-001 | `CategoryInputModel` (`[Required]`, `[StringLength(100)]`), collation-aware pre-check, unique index, narrow 2601/2627 handler | `Categories_CaseVariantNamesConflict` — _____ ; `CategoryDatabase_UniqueIndexRejectsCaseVariants` — _____ | **IMPLEMENTED—UNVERIFIED** | Completes the Lesson 02 DEFERRED row. |
+| FR-ADM-007, BR-CAT-002 | Delete confirmation GET; `DeleteConfirmed` POST re-checks usage; Restrict FK + narrow 547 handler | `CategoryDelete_ReferencedRefusedAndUnusedSucceeds` — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| FR-ACC-006, AC-006, AC-007 | Participant, Organizer and Administrator protections | Cross-role HTTP matrix above — _____ | **PARTIAL** | Reconcile with earlier lessons in Lesson 09. |
+| AC-005, AC-009, AC-010 | Constraints, controlled refusals, cumulative suite | Full `dotnet test` — _____ | **PARTIAL** | |
+
+## Planned (later lessons)
+
+Lesson 09: stabilization, concurrency of lifecycle commands, CI/CD and deployment.
