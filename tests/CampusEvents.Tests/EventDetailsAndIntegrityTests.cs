@@ -60,7 +60,7 @@ public class EventDetailsAndIntegrityTests
 		}
 
 		await using var verify = database.CreateContext();
-		var controller = new EventsController(NullLogger<EventsController>.Instance, verify, clock)
+		var controller = new EventsController(NullLogger<EventsController>.Instance, verify, clock, null!)
 		{
 			ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
 		};

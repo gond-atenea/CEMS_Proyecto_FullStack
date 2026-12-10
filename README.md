@@ -75,4 +75,5 @@ Open the URL printed by the application and select Events.
 - `/Events/Details/{id}` shows a Published Event with its Category, Organizer, schedule and configured capacity; missing or non-Published Events return a controlled HTTP 404 page.
 - Relational model: `Event`, `Category`, `ApplicationUser` (organizer reference), with foreign keys, restricted deletes and check constraints (start before end, capacity > 0).
 - Accounts (ASP.NET Core Identity): Register, Login, Logout (antiforgery-protected POST), AccessDenied, and the protected `/Participant` page. Roles: `Organizer`, `Administrator`; every signed-in user has Participant capabilities.
+- Organizer workflow (role `Organizer`): `/Events/Manage` lists the signed-in Organizer's own Events; `/Events/Create` creates a Draft (owner and status assigned by the server); `/Events/Edit/{id}` edits only owned Drafts.
 - xUnit tests run against isolated, migration-created SQL Server databases with a fixed test clock, including HTTP-level tests through `WebApplicationFactory`.

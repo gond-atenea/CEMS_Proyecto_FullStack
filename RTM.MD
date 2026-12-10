@@ -72,6 +72,20 @@ Migration upgrade check (`AddIdentityAuthentication`): `seed-organizer-001` pres
 | NFR-USA-002, NFR-ACC-001–003 | Labeled Register/Login forms, validation summary and field messages | Keyboard + narrow viewport check — _____ | **PARTIAL** | |
 | AC-002, AC-010 | 8 authentication HTTP tests + retained catalog suite | Full `dotnet test` — _____ | **PARTIAL** | |
 
+## Lesson 05 — Organizer Event Forms, Validation, and Ownership
+
+Branch / commit: lesson-05 / ______ · `dotnet test` result: discovered ___ / passed ___ / failed ___ / skipped ___ (date: ____ ). No new migration (`EventInputModel` is a request model, not an entity).
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| UC-005, FR-EVT-001–003 | `EventsController.Create` (GET/POST), `EventInputModel`, `Views/Events/Create.cshtml` | `OrganizerEventHttpTests.Create_ValidPost_ForcesAuthenticatedOwnerAndDraft` — _____ ; browser valid Create → Manage — _____ | **PARTIAL** | Owner, `Draft` and `CreatedAt` assigned on the server; forged `OrganizerId`/`Status`/`CreatedAt` ignored. Publish/Cancel/Delete in Lesson 06. |
+| FR-EVT-005, BR-AUT-002 | `EventsController.Manage` (owner-scoped query), `Views/Events/Manage.cshtml` | `Manage_RealRoleAndOwnerScoping_IsEnforced` — _____ | **IMPLEMENTED—UNVERIFIED** | Anonymous → Login; Participant → AccessDenied; Organizer sees only own Events (all statuses). |
+| FR-EVT-004, BR-EVT-001, BR-EVT-003, BR-EVT-004 | `[Required]`, `[Range]`, `IValidatableObject` (end after start), `ValidateCategoryAsync` (`AnyAsync`), DB FK/check constraints | `Create_InvalidInput_RedisplaysFormWithoutWrite` (required, whitespace, time, capacity, category) — _____ | **PARTIAL** | Rejected input keeps attempted values, rebuilds Category options, inserts nothing. |
+| FR-EVT-006, BR-AUT-004 | `EventsController.Edit` GET/POST re-query `Id + OrganizerId + Draft` | `Edit_ForeignOrIneligibleEvent_DoesNotMutate` (foreign, published, cancelled) — _____ ; `Edit_OwnedDraft_ValidAndInvalidPosts_PreserveBoundaries` — _____ | **PARTIAL** | Foreign/ineligible IDs → 404 on GET and POST; stored row unchanged. Published-capacity floor (BR-EVT-009) in Lesson 06+. |
+| NFR-SEC-003, NFR-REL-001–002 | `[ValidateAntiForgeryToken]` on Create/Edit POST; validation before mutation; PRG redirect | Same HTTP tests (row snapshots before/after) — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-USA-002, NFR-ACC-001–003, NFR-COM-002 | Labeled controls, validation summary + field messages, responsive `site.css` | Keyboard focus, narrow viewport, retained values — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| FR-SRH-009, FR-ACC-001–007, AC-010 | Inherited catalog + Identity suites | Full `dotnet test` (catalog, auth, organizer) — _____ | **PARTIAL** | |
+
 ## Planned (later lessons)
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |

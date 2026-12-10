@@ -40,7 +40,9 @@ public class EventsControllerTests
 		var httpContext = new DefaultHttpContext();
 		httpContext.Request.QueryString = new QueryString(queryString);
 
-		var controller = new EventsController(NullLogger<EventsController>.Instance, context, clock)
+		// Direct-action tests exercise only the public catalog; Organizer actions (which need
+		// UserManager) are covered by OrganizerEventHttpTests through a real Identity host.
+		var controller = new EventsController(NullLogger<EventsController>.Instance, context, clock, null!)
 		{
 			ControllerContext = new ControllerContext
 			{
