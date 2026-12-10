@@ -102,10 +102,25 @@ Branch / commit: lesson-06 / ______ · Fixed test clock 2026-04-15 12:00 (UTC−
 | NFR-USA-003–004, NFR-ACC-001–003 | Delete confirmation page; `TempData` `status-message` (role=status) / `error-message` (role=alert) | Keyboard, focus and narrow-viewport checks — _____ | **IMPLEMENTED—UNVERIFIED** | |
 | NFR-REL-001–002, AC-003, AC-005, AC-009–010 | Guarded mutations + row snapshots before/after | Full `dotnet test` — _____ | **PARTIAL** | Registration/capacity coverage in Lesson 07. |
 
+## Lesson 07 — Participant Registration, Capacity, and Reliability
+
+Branch / commit: lesson-07 / ______ · Migration `AddParticipantRegistrations` (table `Registrations`, FKs Restrict, index `EventId`, unique `(UserId, EventId)`) — inspected ___ / applied ___ . `dotnet test` result: discovered ___ / passed ___ / failed ___ / skipped ___ (date: ____ ).
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| UC-003, FR-REG-001–005, BR-REG-001–004 | `Registration` entity; `RegistrationService.TryRegisterAsync` (transaction + `UPDLOCK, HOLDLOCK` on the Event row, re-check status/start/duplicate/count); `RegistrationsController.Register` (`[Authorize]`, antiforgery) | `RegistrationServiceTests` (Draft, Cancelled, duplicate, competing last seat) — _____ ; `Register_ValidPost_PersistsAndConfirms`, `Register_DraftPost_ExplainsUnavailability`, `Register_RequiresAuthenticationAndAntiforgery` — _____ | **IMPLEMENTED—UNVERIFIED** | Last seat: exactly one `Success`, one `Full`; count ≤ Capacity. |
+| FR-REG-003 (defense in depth) | Application duplicate check + SQL Server unique index `(UserId, EventId)`; SQL errors 2601/2627 mapped to `Duplicate` | `SameUser_CannotRegisterTwice` — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| UC-004, FR-REG-006–008, BR-REG-005–006 | `RegistrationsController.Mine` (owner-scoped), `Cancel` (Id + UserId, before start, deletes row) | `OwnCancellation_DoesNotDeleteAnotherUsersRegistration` — _____ | **IMPLEMENTED—UNVERIFIED** | Foreign Registration ID → 404, row kept; own cancel releases the place. |
+| FR-SRH-004, FR-SRH-008 | `EventDetailsViewModel`; Details shows Capacity, current registrations, remaining capacity | `Details_PublishedEvent_ProvidesCurrentAvailabilityModel` — _____ ; browser — _____ | **IMPLEMENTED—UNVERIFIED** | Counts derived from rows, not stored. Cancelled Details still visible. |
+| FR-EVT-011, BR-EVT-008 | `DeleteConfirmed` inside a transaction with the Event lock; refuses when Registrations exist | `DraftDelete_WithRegistration_IsRefused` — _____ | **IMPLEMENTED—UNVERIFIED** | Completes the Lesson 06 PARTIAL. |
+| FR-EVT-004, FR-EVT-006, BR-EVT-009 | Edit POST under the same Event lock; Capacity floor = current count | `PublishedCapacity_BelowCurrentCount_IsRejected` — _____ ; `RegisterAndCapacityEdit_OrderedWritesPreserveInvariant` (2) — _____ ; `RegisterAndCapacityEdit_CompetingPostsPreserveInvariant` — _____ | **IMPLEMENTED—UNVERIFIED** | Completes the Lesson 06 PARTIAL. |
+| NFR-REL-001–003, AC-005, AC-009 | Transactions, constraints, controlled refusals | Relational + HTTP tests above; optional two-session SQL lock observation — _____ | **PARTIAL** | Cancel vs. Edit start-time race coordinated in Lesson 09. |
+| AC-004 | Register, Mine, Cancel end-to-end | Browser + database scenarios — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| AC-010 | Cumulative suite incl. registration eligibility/capacity and authorization tests | Full `dotnet test` — _____ | **PARTIAL** | |
+
 ## Planned (later lessons)
 
 | Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
 | --- | --- | --- | --- | --- |
-| FR-REG-004, BR-REG-003 | Planned: registration workflow with capacity enforcement | Planned capacity and final-seat regression evidence | **PLANNED** — Lesson 7 | |
 | BR-AUT-004, FR-ADM-001 | Planned: server-enforced Organizer/Administrator operations | Planned authorization and ownership regression scenarios | **PLANNED** — Lessons 4–8 | |
 | FR-ADM-003, UC-008 | Planned: `AdminController.Events`, `AdminEventsViewModel`, `Views/Admin/Events.cshtml` | Planned checks for 0, 10, 11, 50+ rows, invalid page size, page retention | **PLANNED** — Lesson 8 | CR-005 (proposed). |

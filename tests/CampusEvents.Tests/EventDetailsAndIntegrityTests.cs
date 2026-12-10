@@ -1,5 +1,6 @@
 using CampusEvents.Controllers;
 using CampusEvents.Models;
+using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -66,12 +67,14 @@ public class EventDetailsAndIntegrityTests
 		};
 
 		var result = Assert.IsType<ViewResult>(await controller.Details(publishedId));
-		var model = Assert.IsType<Event>(result.Model);
+		var model = Assert.IsType<EventDetailsViewModel>(result.Model);
 
 		Assert.Null(result.ViewName);
-		Assert.Equal(publishedId, model.Id);
-		Assert.Equal("Career", model.Category.Name);
-		Assert.Equal("Career Center", model.Organizer.DisplayName);
+		Assert.Equal(publishedId, model.EventItem.Id);
+		Assert.Equal("Career", model.EventItem.Category.Name);
+		Assert.Equal("Career Center", model.EventItem.Organizer.DisplayName);
+		Assert.Equal(0, model.CurrentRegistrationCount);
+		Assert.Equal(25, model.RemainingCapacity);
 		Assert.Equal(StatusCodes.Status200OK, controller.Response.StatusCode);
 	}
 

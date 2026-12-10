@@ -576,3 +576,25 @@ textarea:focus-visible {
 .confirmation-panel .event-meta {
 	margin-bottom: 1rem;
 }
+
+/* Lesson 7 — My Registrations */
+
+.registration-list {
+	display: grid;
+	gap: 1rem;
+}
+
+.registration-item {
+	padding: 1rem;
+	border: 1px solid #d0d7de;
+	border-radius: 0.35rem;
+}
+
+.registration-item h2 {
+	margin-top: 0;
+	overflow-wrap: anywhere;
+}
+
+.registration-item .event-meta {
+	margin-bottom: 1rem;
+}
