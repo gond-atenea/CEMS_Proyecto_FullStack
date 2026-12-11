@@ -15,7 +15,8 @@ ASP.NET Core Identity, EF Core, SQL Server, project-owned CSS and an xUnit test 
 - `docs/Production-Readiness.md` — operational controls, configuration inventory, privileges, data inventory
 - `docs/Operations-SOP.md` — deployment SOP and go/no-go checklist
 - `docs/Recovery-and-Incident-Response.md` — outage/restore runbook and incident playbook
-- `.github/workflows/cems-ci.yml` — CI quality gate and Release artifact
+- `.github/workflows/cems-ci.yml` — CI quality gate and Release artifact (reusable)
+- `.github/workflows/cems-deploy-azure.yml` — CD: reruns CI on `main`, then deploys the same tested ZIP to Azure App Service with OIDC
 
 ## Prerequisites
 
@@ -114,18 +115,71 @@ Update an affected package to a patched **10.0.x** version, rebuild and rerun th
 
 ## Release and deployment
 
-CI (`.github/workflows/cems-ci.yml`) runs on every pull request to `main`: restore, Release build, the full
-SQL Server test suite on LocalDB, TRX upload, `dotnet publish`, `cems-release.zip` and its SHA-256 in the job
-summary. A failing test stops the job before any Release artifact is produced.
+**Live application:** https://<app-name>.azurewebsites.net  _(replace with the real URL)_
 
-Local Release package:
+### Pipeline
+
+| Workflow | Trigger | What it does |
+| --- | --- | --- |
+| `CEMS CI` (`cems-ci.yml`) | Pull request to `main`, manual, or called by CD | Restore → Release build → full SQL Server (LocalDB) test suite → TRX → `dotnet publish` → `cems-release.zip` + `cems-release.sha256` |
+| `CEMS Azure Deploy` (`cems-deploy-azure.yml`) | Push to `main`, manual | Calls CI; **only if CI passes**: downloads that run's ZIP, verifies SHA-256, signs in to Azure with OIDC (no stored password), deploys to App Service, smoke-tests `$AZURE_WEBAPP_URL/Events` |
+
+A failing test stops CI, so no Release artifact exists and the deploy job never starts. The pipeline
+never runs database migrations.
+
+### Azure environment (Azure for Students)
+
+| Resource | Choice |
+| --- | --- |
+| Resource group | `rg-cems-<alias>` (single group for everything) |
+| Web App | Windows, **Free F1**, .NET 10 runtime, HTTPS Only |
+| Azure SQL | Logical server `<sql-server>.database.windows.net`, database `cemsdb`, **free offer** (serverless, auto-pause when the monthly allowance is used) |
+| SQL network | Selected networks only: Web App outbound IPs (+ temporary operator IP during migrations) |
+| SQL identities | Server admin (migrations only, never in the app) · contained user `cems_runtime` (`db_datareader` + `db_datawriter`) used by the app |
+| GitHub → Azure | User-assigned managed identity with a federated credential for `main` (Deployment Center); secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`; variables `AZURE_WEBAPP_NAME` (resource name) and `AZURE_WEBAPP_URL` (full `https://` default domain) |
+
+App Service **App settings** (values never stored in Git or GitHub):
+
+| Name | Value |
+| --- | --- |
+| `ASPNETCORE_ENVIRONMENT` | `Production` |
+| `ConnectionStrings__DefaultConnection` | `Server=tcp:<sql-server>.database.windows.net,1433;Initial Catalog=cemsdb;User ID=cems_runtime;Password=<private>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;` |
+| `Bootstrap__AdministratorEmail` | Only temporarily, for the first Administrator (see below) |
+
+### Schema migrations (operator step, never in the pipeline)
+
+From the solution root, with your client IP temporarily allowed in the SQL firewall and the **SQL admin**
+connection string set only in this terminal:
+
+```cmd
+dotnet ef migrations script --idempotent --project src\CampusEvents --startup-project src\CampusEvents -o artifacts\cems-idempotent.sql
+set "ConnectionStrings__DefaultConnection=<admin connection string>"
+dotnet ef database update --project src\CampusEvents --startup-project src\CampusEvents -- --environment Production
+set ConnectionStrings__DefaultConnection=
+```
+
+Then remove the temporary firewall rule for your IP.
+
+### First production Administrator (safe bootstrap)
+
+There is no admin-creation endpoint and Development seeding never runs in Production.
+
+1. Register a normal account on the live site (`/Account/Register`) with your own password.
+2. In the Web App → Environment variables, add `Bootstrap__AdministratorEmail` = that email → Apply (the app restarts).
+3. On startup CEMS creates the `Organizer`/`Administrator` roles and, **only if no Administrator exists yet**, grants Administrator to that existing account.
+4. Sign out and in again; the **Administration** menu appears. Delete the `Bootstrap__AdministratorEmail` setting.
+
+Organizer access is then granted from `/AdminUsers`.
+
+### Manual alternative (Azure CLI)
 
 ```cmd
 dotnet publish .\src\CampusEvents\CampusEvents.csproj -c Release -o .\artifacts\CampusEvents-Release
-tar -cf .\artifacts\CampusEvents-Release.tar -C .\artifacts\CampusEvents-Release .
-certutil -hashfile .\artifacts\CampusEvents-Release.tar SHA256
+tar -a -cf .\artifacts\cems-release.zip -C .\artifacts\CampusEvents-Release .
+certutil -hashfile .\artifacts\cems-release.zip SHA256
+az login
+az webapp deploy --resource-group <rg> --name <app-name> --src-path .\artifacts\cems-release.zip --type zip
 ```
 
-The host must provide `ASPNETCORE_ENVIRONMENT=Production` and `ConnectionStrings__DefaultConnection`
-through its protected configuration. Deployment (CD), production migration and the live URL are added in
-Lesson 10. **Deployed URL:** _pending Lesson 10_.
+Operational procedures: `docs/Operations-SOP.md`, `docs/Recovery-and-Incident-Response.md`.
+After grading, delete the single resource group (this destroys the database) only once evaluation is complete.

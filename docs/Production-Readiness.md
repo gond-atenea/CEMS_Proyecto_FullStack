@@ -9,8 +9,8 @@ acceptance stays in `RTM.MD`. Status values: `VERIFIED`, `NOT VERIFIED`, `INCONC
 | Control ID | Owner | Environment and artifact | Check / observation | Status | Decision or next action |
 | --- | --- | --- | --- | --- | --- |
 | OPS-ACCOUNT | Application maintainer (student) | `account-post` limiter on Login/Register POST; `HardeningHttpTests` | Allowed → 429 (+Retry-After) → rejected create writes no user → recovered after window: ___ | NOT VERIFIED | Lab budget 5 per minute per path+IP. Lockout stays off (`lockoutOnFailure: false`): lockout would let anyone lock out a classmate; rate limit is the control. Revisit with real traffic and shared campus NAT. |
-| OPS-HTTP-LOG | Application/host operator | `AddHttpLogging` (Method, Path, StatusCode, Duration; `CombineLogs`) | Test sink: GET 200 / POST 429 / fault 500 recorded; password, token, cookie, query, roster absent: ___ | NOT VERIFIED | Host sink, readers and retention: BLOCKED—HOST NOT SPECIFIED until Lesson 10 (Azure App Service logs). No body/header logging. |
-| OPS-PRIV | Deployment operator / DBA | Runtime vs migration SQL identities | Privilege matrix below; runtime-identity test: ___ | BLOCKED—HOST NOT SPECIFIED | Obtain approved principals in Lesson 10. |
+| OPS-HTTP-LOG | Application/host operator | `AddHttpLogging` (Method, Path, StatusCode, Duration; `CombineLogs`) | Test sink: GET 200 / POST 429 / fault 500 recorded; password, token, cookie, query, roster absent: ___ | NOT VERIFIED | Host: App Service Log stream / filesystem application logging, enabled only while diagnosing, readable only by the subscription owner; no paid Log Analytics. |
+| OPS-PRIV | Deployment operator / DBA (student) | Azure SQL: server admin (migrations only) vs contained user `cems_runtime` (reader+writer) | Runtime DML through app ___ ; `CREATE TABLE` as `cems_runtime` refused ___ | NOT VERIFIED | Admin credentials never in App Service settings or GitHub. |
 | OPS-SECRETS | Host operator | Connection string, Data Protection keys, cookie/TLS/proxy | Cookie `HttpOnly; Secure; SameSite=Lax` observed in test host: ___ ; restart continuity on host: ___ | NOT VERIFIED | Keys: host-persisted folder (`DataProtection:KeyRingPath` if needed). |
 | OPS-DATA | Data/privacy owner (instructor) | Data inventory; security events; redaction test | `SecurityEvents_RoleGrantAndForeignRoster_AreBoundedAndRedacted`: ___ | NOT VERIFIED | Retention period for Registrations and logs: BLOCKED—POLICY UNDECIDED. |
 | OPS-SUPPLY | Release maintainer | NuGet advisories; commit; SHA-256 | See `docs/Project1-Traceability.md` | NOT VERIFIED | Patch within the 10.0.x line; record exceptions with a review date. |
@@ -80,3 +80,16 @@ Implemented events: `OrganizerGrant`, `OrganizerRemove`, `AdminCancelEvent`, `Ro
 | Incident response | Security/operations owner | Playbook | Tabletop record ___ |
 
 **Release-readiness decision (Lesson 09):** ___ (GO for Lesson 10 deployment / NO-GO with reasons).
+
+## 7. Azure hosting controls (Lesson 10)
+
+| Control | Decision | Observation |
+| --- | --- | --- |
+| Cost | Web App **Free F1**; Azure SQL **free offer** with auto-pause on exhaustion; no Application Insights / Log Analytics; budget alerts | ___ |
+| HTTPS | App Service **HTTPS Only** on; HSTS from the app; minimum TLS 1.2 | ___ |
+| SQL network | Selected networks; only Web App outbound IPs; operator IP only during migration; "Allow Azure services" **off** | ___ |
+| Deployment identity | User-assigned identity + federated credential for `main`; role scoped to the Web App; no publish profile or client secret | ___ |
+| Data Protection keys | App Service default persistent key store (`%HOME%\ASP.NET\DataProtection-Keys`); sign-in survives restart | ___ |
+| Production Administrator | `ProductionBootstrap` via temporary `Bootstrap__AdministratorEmail`; removed after use | ___ |
+| Time zone | `Application:TimeZoneId` = `America/Puerto_Rico`; if the host rejects it, set `Application__TimeZoneId` = `SA Western Standard Time` (same UTC−04, no DST) | ___ |
+| Cleanup | Delete `rg-cems-___` only after grading; remove the federated credential/identity | ___ |

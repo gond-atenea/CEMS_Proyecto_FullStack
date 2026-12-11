@@ -67,3 +67,32 @@ Place pending procedures in the verification/evidence field and enter their obse
 | CI test counts | ___ |
 | CI `cems-release.zip` SHA-256 (job summary) | ___ |
 | Failure-gate evidence (deliberately failing assertion run URL) | ___ (expected: job failed, no release artifact) |
+
+## Deployment record (Lesson 10)
+
+| Item | Value |
+| --- | --- |
+| Deployment path(s) executed | Manual ___ / Hybrid ___ / Automated: NOT EXECUTED / AI agent: NOT EXECUTED |
+| Subscription | Azure for Students (ID kept private) |
+| Region | ___ |
+| Resource inventory | `rg-cems-___`: App Service plan (F1), Web App `___`, SQL server `___`, database `cemsdb` (free offer) |
+| Approved cost | $0 (F1 + SQL free offer); budget alerts at $5 / $10 ___ |
+| Live URL | https://___.azurewebsites.net |
+| Deployed commit | ___ |
+| CD run URL | ___ |
+| Release ZIP SHA-256 (CI summary / deploy log) | ___ |
+| Schema (last `__EFMigrationsHistory` row) | ___ |
+| Temporary operator firewall rule removed | ___ (date) |
+
+## Live acceptance checklist (fictional accounts and Events)
+
+| Scenario | Expected result | Observed evidence |
+| --- | --- | --- |
+| Public catalog and Details | HTTPS; eligible Events; preserved filters and paging | Pending |
+| Participant registration and cancellation | Correct eligibility, capacity and persistence | Pending |
+| Organizer management and foreign ownership | Authorized mutations; foreign access refused (404) | Pending |
+| Administrator and dual-role workflows | Bootstrap Admin; Organizer grant; Category; Admin cancel keeps owner | Pending |
+| Rejected mutation | No unauthorized or partial write | Pending |
+| Normal redeploy/restart | Persisted records remain; session policy observed | Pending |
+| Runtime SQL authority | DML works through the app; `CREATE TABLE` as `cems_runtime` refused | Pending |
+| Recovery rehearsal | Azure SQL point-in-time restore to a separate DB, or tabletop | Pending |

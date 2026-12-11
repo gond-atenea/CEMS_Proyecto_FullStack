@@ -178,6 +178,24 @@ Branch / commit: lesson-09 / ______ · `dotnet test` result: discovered ___ / pa
 | AC-012 | Release artifact (CI) and approved host | CI artifact + SHA-256 — _____ ; live URL/migration/smoke — NOT EXECUTED (Lesson 10) | **PARTIAL** | |
 | AC-013 | Root `README.md` | Fresh-clone walkthrough — _____ | **IMPLEMENTED—UNVERIFIED** | |
 
+## Lesson 10 — Cloud Deployment, DevOps, and Midterm Delivery
+
+Deployment paths executed: Manual ___ (yes/no) · Hybrid (Portal + GitHub Actions) ___ · Automated IaC: NOT EXECUTED · AI agent-assisted: NOT EXECUTED.
+Live URL: https://______.azurewebsites.net · Deployed commit: ______ · CD run URL: ______ · Release ZIP SHA-256: ______ · Last migration in `__EFMigrationsHistory`: ______ · `dotnet test`: discovered ___ / passed ___ (expected 128).
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| AC-012 | `cems-deploy-azure.yml` (CI → checksum → OIDC → ZIP deploy → smoke test); Azure Web App F1 + Azure SQL free | CD run ___ ; live checklist below ___ | **PARTIAL** → **VERIFIED** only after the deployed workflows are demonstrated | |
+| UC-001, AC-001 (deployed) | Public catalog on HTTPS | Search, Category, 10/25/50, Details on live URL — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| UC-002–UC-004, AC-002, AC-004 (deployed) | Register/Login, Registration, My Registrations, cancel | Live register + refresh persistence — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| UC-005, UC-006, AC-003, AC-006 (deployed) | Organizer lifecycle; foreign roster 404; dual-role read | Live checks — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| UC-007, UC-008, AC-007 (deployed) | `ProductionBootstrap` (first Administrator); Admin Events/Users/Categories | `ProductionBootstrapTests` (6) — _____ ; live checks — _____ | **IMPLEMENTED—UNVERIFIED** | No endpoint, no password in settings; one-time, only while no Administrator exists. |
+| AC-008, NFR-REL-001 (deployed) | Azure SQL persistence independent of the ZIP | Record survives redeploy/restart — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| AC-009 (deployed) | Production error handling, refusals | One controlled refusal on live URL — _____ | **IMPLEMENTED—UNVERIFIED** | No live fault injection. |
+| AC-010 | CI test results for the deployed commit | CI TRX artifact — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-SEC-004 (deployed) | Secrets in App Service settings; runtime SQL user; OIDC without stored Azure secret | Settings review (names only) — _____ ; `cems_runtime` cannot CREATE TABLE — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| AC-013 | README deployment section, SOP | Reproduced by a classmate/fresh clone — _____ | **IMPLEMENTED—UNVERIFIED** | |
+
 ## Planned (later lessons)
 
-Lesson 10: CD workflow, Azure deployment, production migration, live smoke tests and final acceptance.
+Project 1 complete after the midterm demonstration. Delete the resource group only after grading.
