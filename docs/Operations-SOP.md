@@ -33,6 +33,14 @@ optional `DataProtection__KeyRingPath`, optional `Application__TimeZoneId`.
 - [ ] Recent backup or documented recovery point; recovery owner named
 - [ ] Operator named for the change window
 
+## Azure specifics (Lesson 10)
+
+1. **Approve:** PR to `main` with green `CEMS CI`.
+2. **Preflight:** if the release contains a new migration, add your client IP to the SQL firewall, generate `artifacts\cems-idempotent.sql`, review it, apply with the **SQL admin** connection (README → Schema migrations), check `__EFMigrationsHistory`, remove your IP rule. Otherwise skip.
+3. **Change:** merge the PR → `CEMS Azure Deploy` runs CI again, verifies the ZIP SHA-256 and deploys with OIDC.
+4. **Verify:** smoke-test step green; run the live checklist in `docs/Project1-Traceability.md`.
+5. **Respond:** redeploy the previous good commit with **Actions → CEMS Azure Deploy → Run workflow** from that commit/branch, or `az webapp deploy` with the previous ZIP. A ZIP rollback does not undo a migration.
+
 ## Run record
 
 | Date | Operator | Commit | Artifact SHA-256 | Migration applied | Smoke result | Decision |

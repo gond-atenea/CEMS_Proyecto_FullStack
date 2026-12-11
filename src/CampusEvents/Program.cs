@@ -156,6 +156,18 @@ app.UseAuthorization();
 app.MapStaticAssets();
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 
+if (!app.Environment.IsDevelopment())
+{
+	// Production Administrator bootstrap: runs only while the operator has set Bootstrap__AdministratorEmail.
+	var bootstrapEmail = app.Configuration[ProductionBootstrap.SettingName];
+	if (!string.IsNullOrWhiteSpace(bootstrapEmail))
+	{
+		using var bootstrapScope = app.Services.CreateScope();
+		await ProductionBootstrap.RunAsync(bootstrapScope.ServiceProvider, bootstrapEmail,
+			app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("CampusEvents.Bootstrap"));
+	}
+}
+
 if (app.Environment.IsDevelopment())
 {
 	using var scope = app.Services.CreateScope();

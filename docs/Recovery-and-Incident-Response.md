@@ -35,6 +35,10 @@ SELECT TOP (1) MigrationId FROM [CampusEventsDb_Restore].dbo.__EFMigrationsHisto
 
 Delete the `.bak` and the restored database after the rehearsal.
 
+**Azure SQL:** database → **Restore** (point-in-time) to a **new** database name such as `cemsdb-restore-test`;
+run the same read-back checks with the Query editor; delete the restored database afterwards. Confirm in the
+wizard that the restore target uses the free offer or is deleted immediately, because a restored copy can be billable.
+
 **RPO** (max tolerable data loss): ___ · **RTO** (target time to usable service): ___ · Approved by: ___
 
 ## Part B — Security incident playbook: privileged account misuse
