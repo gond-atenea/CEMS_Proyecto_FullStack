@@ -25,7 +25,7 @@ ASP.NET Core Identity, EF Core, SQL Server, project-owned CSS and an xUnit test 
 | .NET SDK | 10.0.x (`TargetFramework` `net10.0`) | `dotnet --info` |
 | EF Core CLI (local tool) | `dotnet-ef` 10.0.13 | `dotnet ef --version` |
 | SQL Server Express LocalDB | 2025 (v17, `MSSQLLocalDB`) | `sqllocaldb info MSSQLLocalDB` |
-| Browsers tested | ___ and ___ | |
+| Browsers tested | Microsoft Edge (Windows, desktop and narrow DevTools device view) | A second browser engine was not tested. |
 
 LocalDB is Windows-only. On macOS/Linux use an instructor-approved SQL Server endpoint.
 If `sqllocaldb` is not on PATH, it is under `C:\Program Files\Microsoft SQL Server\170\Tools\Binn\`.
@@ -115,7 +115,9 @@ Update an affected package to a patched **10.0.x** version, rebuild and rerun th
 
 ## Release and deployment
 
-**Live application:** https://<app-name>.azurewebsites.net  _(replace with the real URL)_
+**Live application:** https://cems-gdiaz-frg0hqg7fwf4h5du.belgiumcentral-01.azurewebsites.net
+
+**Catalog:** https://cems-gdiaz-frg0hqg7fwf4h5du.belgiumcentral-01.azurewebsites.net/Events
 
 ### Pipeline
 
@@ -131,9 +133,10 @@ never runs database migrations.
 
 | Resource | Choice |
 | --- | --- |
-| Resource group | `rg-cems-<alias>` (single group for everything) |
-| Web App | Windows, **Free F1**, .NET 10 runtime, HTTPS Only |
-| Azure SQL | Logical server `<sql-server>.database.windows.net`, database `cemsdb`, **free offer** (serverless, auto-pause when the monthly allowance is used) |
+| Resource group | `rg-cems-gdiaz` (single group for everything) |
+| Web App | `cems-gdiaz` — Windows, **Free F1**, .NET 10 runtime, HTTPS Only, region **Belgium Central** |
+| Azure SQL | Logical server `cems-sql-gdiaz01.database.windows.net` (region **France Central**), database `cemsdb`, **free offer** (serverless, overage billing disabled, auto-pause when the monthly allowance is used) |
+| Regions | The Azure for Students policy allows only European regions (spaincentral, norwayeast, belgiumcentral, francecentral, germanywestcentral). Free F1 quota was 0 in France Central, so the Web App runs in Belgium Central; the application time zone stays `America/Puerto_Rico`. |
 | SQL network | Selected networks only: Web App outbound IPs (+ temporary operator IP during migrations) |
 | SQL identities | Server admin (migrations only, never in the app) · contained user `cems_runtime` (`db_datareader` + `db_datawriter`) used by the app |
 | GitHub → Azure | User-assigned managed identity with a federated credential for `main` (Deployment Center); secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`; variables `AZURE_WEBAPP_NAME` (resource name) and `AZURE_WEBAPP_URL` (full `https://` default domain) |
@@ -143,7 +146,7 @@ App Service **App settings** (values never stored in Git or GitHub):
 | Name | Value |
 | --- | --- |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `ConnectionStrings__DefaultConnection` | `Server=tcp:<sql-server>.database.windows.net,1433;Initial Catalog=cemsdb;User ID=cems_runtime;Password=<private>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;` |
+| `ConnectionStrings__DefaultConnection` | `Server=tcp:cems-sql-gdiaz01.database.windows.net,1433;Initial Catalog=cemsdb;User ID=cems_runtime;Password=<private>;Encrypt=True;TrustServerCertificate=False;Connection Timeout=60;` |
 | `Bootstrap__AdministratorEmail` | Only temporarily, for the first Administrator (see below) |
 
 ### Schema migrations (operator step, never in the pipeline)
