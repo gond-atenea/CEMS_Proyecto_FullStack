@@ -1,9 +1,11 @@
 using CampusEvents.Models;
+using CampusEvents.Security;
 using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace CampusEvents.Controllers;
 
@@ -11,11 +13,16 @@ public class AccountController : Controller
 {
 	private readonly UserManager<ApplicationUser> _userManager;
 	private readonly SignInManager<ApplicationUser> _signInManager;
+	private readonly ILogger<AccountController> _logger;
+	private readonly TimeProvider _timeProvider;
 
-	public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager)
+	public AccountController(UserManager<ApplicationUser> userManager, SignInManager<ApplicationUser> signInManager,
+		ILogger<AccountController> logger, TimeProvider timeProvider)
 	{
 		_userManager = userManager;
 		_signInManager = signInManager;
+		_logger = logger;
+		_timeProvider = timeProvider;
 	}
 
 	[HttpGet]
@@ -27,6 +34,7 @@ public class AccountController : Controller
 
 	[HttpPost]
 	[AllowAnonymous]
+	[EnableRateLimiting(AccountRateLimitOptions.PolicyName)]
 	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> Register(RegisterViewModel model)
 	{
@@ -70,6 +78,7 @@ public class AccountController : Controller
 
 	[HttpPost]
 	[AllowAnonymous]
+	[EnableRateLimiting(AccountRateLimitOptions.PolicyName)]
 	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> Login(LoginViewModel model)
 	{
@@ -78,7 +87,9 @@ public class AccountController : Controller
 			return View(model);
 		}
 
-		var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, false, false);
+		// Lockout decision (Lesson 9): lockoutOnFailure stays false. Request-rate limiting is the
+		// abuse control, because account lockout would let an attacker lock out other people.
+		var result = await _signInManager.PasswordSignInAsync(model.Email, model.Password, false, lockoutOnFailure: false);
 
 		if (result.Succeeded)
 		{
@@ -89,6 +100,10 @@ public class AccountController : Controller
 
 			return RedirectToAction("Index", "Events");
 		}
+
+		// Bounded security event: no submitted email, no password, no account-existence detail.
+		_logger.LogSecurityEvent("LoginFailed", null, "Account", null, "Rejected",
+			HttpContext.TraceIdentifier, _timeProvider.GetUtcNow());
 
 		ModelState.AddModelError(string.Empty, "Invalid login attempt.");
 

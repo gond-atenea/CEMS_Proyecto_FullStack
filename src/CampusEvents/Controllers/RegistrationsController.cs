@@ -91,35 +91,44 @@ public class RegistrationsController : Controller
 	public async Task<IActionResult> Cancel(int id)
 	{
 		var currentUser = await _userManager.GetUserAsync(User);
+		if (currentUser is null) return Challenge();
 
-		if (currentUser is null)
+		// Identify the Event without trusting this preliminary read for final authorization.
+		var target = await _context.Registrations.AsNoTracking()
+			.Where(item => item.Id == id && item.UserId == currentUser.Id)
+			.Select(item => new { item.EventId })
+			.SingleOrDefaultAsync();
+		if (target is null) return NotFound();
+
+		// Lesson 9: lock the Event FIRST (shared protocol), then re-check ownership and start time.
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, target.EventId);
+		if (eventItem is null)
 		{
-			return Challenge();
-		}
-
-		// Registration ID AND current user: a forged ID cannot reach another user's row.
-		var registration = await _context.Registrations
-			.Include(registration => registration.Event)
-			.FirstOrDefaultAsync(registration => registration.Id == id && registration.UserId == currentUser.Id);
-
-		if (registration is null)
-		{
+			await transaction.RollbackAsync();
 			return NotFound();
 		}
 
-		if (registration.Event.StartDateTime <= _timeProvider.GetLocalNow().DateTime)
+		// Registration ID AND current user AND locked Event: a forged ID cannot reach another user's row.
+		var registration = await _context.Registrations.SingleOrDefaultAsync(item =>
+			item.Id == id && item.UserId == currentUser.Id && item.EventId == eventItem.Id);
+		if (registration is null)
 		{
-			TempData["ErrorMessage"] = "A Registration can be cancelled only before the Event begins.";
+			await transaction.RollbackAsync();
+			return NotFound();
+		}
 
+		if (eventItem.StartDateTime <= _timeProvider.GetLocalNow().DateTime)
+		{
+			await transaction.RollbackAsync();
+			TempData["ErrorMessage"] = "A Registration can be cancelled only before the Event begins.";
 			return RedirectToAction(nameof(Mine));
 		}
 
 		_context.Registrations.Remove(registration);
-
 		await _context.SaveChangesAsync();
-
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = "Your Registration was cancelled and the place is available again.";
-
 		return RedirectToAction(nameof(Mine));
 	}
 }

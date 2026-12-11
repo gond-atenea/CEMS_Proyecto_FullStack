@@ -134,6 +134,50 @@ Branch / commit: lesson-08 / ______ · Migration `EnforceCategoryNameUniqueness`
 | FR-ACC-006, AC-006, AC-007 | Participant, Organizer and Administrator protections | Cross-role HTTP matrix above — _____ | **PARTIAL** | Reconcile with earlier lessons in Lesson 09. |
 | AC-005, AC-009, AC-010 | Constraints, controlled refusals, cumulative suite | Full `dotnet test` — _____ | **PARTIAL** | |
 
+## Lesson 09 — Hardening, Regression Testing, and Release Engineering
+
+Branch / commit: lesson-09 / ______ · `dotnet test` result: discovered ___ / passed ___ / failed ___ / skipped ___ (date: ____ , Windows + LocalDB). CI run URL: ______ · Release ZIP SHA-256: ______ . Evidence context and release record: `docs/Project1-Traceability.md`; operational controls: `docs/Production-Readiness.md`.
+
+### New Lesson 09 rows
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| NFR-SEC-005, SRS §11, AC-009 | `HomeController.Error` (HTTP 500, `no-store`), `Views/Shared/Error.cshtml` (neutral text, Return to Events, Reference ID), `UseExceptionHandler("/Home/Error")` outside Development | `UnexpectedFault_NonDevelopment_ReturnsGeneric500WithoutDetails` (GET, POST) — _____ ; `ErrorRoute_DirectRequest_IsGeneric500` — _____ ; `ExpectedRefusals_KeepTheirEstablishedResponses` — _____ ; manual Production-mode temporary fault — _____ | **IMPLEMENTED—UNVERIFIED** | Fault route exists only in the test assembly. |
+| NFR-REL-002, NFR-REL-003, AC-005 (lifecycle coordination) | `Services/EventWriteLock` (one lock protocol) used by Register, Edit, DeleteConfirmed, Publish, Organizer Cancel, Admin CancelEvent, Registration Cancel | `LifecycleConcurrencyTests` — 5 pairs × both orders (10 cases), SQL Server lock observed through `sys.dm_exec_requests` — _____ | **IMPLEMENTED—UNVERIFIED** | Selected schedules only, not every interleaving. Missing lock observation = INCONCLUSIVE. |
+| BR-EVT (time rules), FR-REG eligibility | `ApplicationTimeProvider` + `Application:TimeZoneId` (validated at startup) | `LocalNow_UsesApplicationZone_NotHostZone` — _____ ; `ConfiguredZone_IsValid_AndHasNoDaylightSavingShift` — _____ ; `Registration_AtExactStartBoundary_UsesApplicationZone` (−1/0/+1 min) — _____ | **IMPLEMENTED—UNVERIFIED** | Zone `America/Puerto_Rico` (UTC−04, no DST) pending instructor approval. |
+| NFR-SEC-002 (account abuse) | `AddRateLimiter` policy `account-post` on Login/Register POST; lockout decision documented | `AccountPosts_RateLimit_AllowRefuseAndRecover` — _____ ; `RateLimitPolicy_AppliesOnlyToAccountFormPosts` — _____ ; `FailedLogin_IsGeneric_AndDoesNotEnumerateAccounts` — _____ | **IMPLEMENTED—UNVERIFIED** | Operational control OPS-ACCOUNT. |
+| NFR-SEC-004 (diagnostics, sessions) | Metadata-only `AddHttpLogging`; cookie `HttpOnly`/`Secure`/`SameSite=Lax`; nosniff / X-Frame-Options / Referrer-Policy | `HttpLogging_RecordsMetadataOnly_ForNormal429And500` — _____ ; `SessionCookieAndSecurityHeaders_MatchPolicy` — _____ | **IMPLEMENTED—UNVERIFIED** | OPS-HTTP-LOG, OPS-SECRETS. Host sink pending Lesson 10. |
+| Security events (operational) | `Security/SecurityEventLog`; OrganizerGrant/Remove, AdminCancelEvent, RosterRead, ForeignRosterRead, LoginFailed | `SecurityEvents_RoleGrantAndForeignRoster_AreBoundedAndRedacted` — _____ ; `DualRoleForeignRosterRead_IsAllowedAndAudited` — _____ | **IMPLEMENTED—UNVERIFIED** | OPS-DATA. IDs only; no names, emails, rosters or secrets. |
+| CI (rubric) | `.github/workflows/cems-ci.yml` (windows-2025, LocalDB, Release build, tests, TRX, publish, ZIP + SHA-256) | PR run URL — _____ ; deliberate failing-assertion run URL — _____ | **IMPLEMENTED—UNVERIFIED** | CD workflow added in Lesson 10. |
+
+### Final SRS reconciliation (Lessons 1–9)
+
+| Requirement / Reference | Implementation / Artifact | Verification / Evidence | Status | Notes |
+| --- | --- | --- | --- | --- |
+| UC-001, FR-SRH-001–FR-SRH-009, AC-001 | Public `EventsController.Index/Details`, `EventSearchViewModel`, Index/Details Razor, composed SQL query | Catalog tests (L02–L03) — _____ ; local browser 10/25/50 + boundaries — _____ ; deployed — NOT EXECUTED (Lesson 10) | **PARTIAL** | |
+| UC-002, FR-ACC-001–FR-ACC-007, AC-002 | `AccountController`, Identity cookie config, Logout POST | `AuthenticationHttpTests` — _____ ; deployed login — NOT EXECUTED | **PARTIAL** | Generic invalid-login message; local ReturnUrl only. |
+| UC-005, FR-EVT-001–FR-EVT-011, BR-EVT-001–BR-EVT-010, AC-003 | Event forms, owner-scoped actions, lifecycle transitions under Event lock | `OrganizerEventHttpTests` lifecycle cases — _____ ; local browser — _____ | **PARTIAL** | |
+| UC-003, UC-004, FR-REG-001–FR-REG-008, AC-004 | `RegistrationService`, `RegistrationsController`, My Registrations | `RegistrationServiceTests` + HTTP cases — _____ ; refresh check — _____ | **PARTIAL** | |
+| BR-REG-002–BR-REG-004, BR-EVT-009, BR-CAT-001–BR-CAT-002, AC-005 | SQL constraints, Registration transaction, Category index/FK | Relational tests — _____ | **PARTIAL** | |
+| UC-006, FR-REG-009, FR-REG-010, AC-006 | `EventsController.Registrations` (owner OR dual-role) | Owner/foreign/dual-role HTTP tests — _____ ; browser — _____ | **PARTIAL** | |
+| UC-007, UC-008, FR-ADM-001–FR-ADM-007, AC-007 | Admin Events, AdminUsers, AdminCategories | Admin tests — _____ ; browser — _____ | **PARTIAL** | |
+| NFR-REL-001, AC-008 | EF Core persisted state, migrations | Refresh / restart persistence — _____ | **PARTIAL** | |
+| SRS §11, NFR-SEC-005, AC-009 | Controlled refusals + generic Error handler | Hardening tests + manual Production-mode fault — _____ | **PARTIAL** | |
+| AC-010 | `tests/CampusEvents.Tests/` | Full run: discovered ___ / passed ___ / failed ___ (date ___) | **IMPLEMENTED—UNVERIFIED** | Expected 122 cases. |
+| NFR-SEC-001 | Role + owner guards on every protected route | Direct-URL HTTP matrix — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-SEC-002 | Identity password hashing, password policy, rate limit | Config review + auth tests — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-SEC-003 | `[ValidateAntiForgeryToken]` on every POST; tokens in every form | Missing-token tests + `grep` audit — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-SEC-004 | User Secrets locally; host settings in production; `git ls-files` review | Secret review — _____ | **PARTIAL** | |
+| NFR-PER-001 | Browse and Details routes | 500 Events / 2,000 Registrations timing — NOT EXECUTED | **PARTIAL** | |
+| NFR-PER-002 | Filter → `CountAsync` → `OrderBy/ThenBy` → `Skip/Take` in SQL | Query review + logged SQL — _____ | **IMPLEMENTED—UNVERIFIED** | |
+| NFR-USA-001–NFR-USA-004 | Role navigation, validation, confirmations, TempData feedback | Actor/browser matrix — _____ | **PARTIAL** | |
+| NFR-ACC-001–NFR-ACC-003 | Labels, headings, keyboard, pagination state | Keyboard + markup check — _____ | **PARTIAL** | |
+| NFR-REL-002, NFR-REL-003 | Validation guards, transactions, Event lock | Negative + concurrency tests — _____ | **PARTIAL** | |
+| NFR-COM-001, NFR-COM-002 | Razor + project-owned responsive CSS | Two browsers (versions ___) and widths (___) — _____ | **PARTIAL** | |
+| AC-011 | All NFR checks above | Combined results — NOT EXECUTED | **PARTIAL** | |
+| AC-012 | Release artifact (CI) and approved host | CI artifact + SHA-256 — _____ ; live URL/migration/smoke — NOT EXECUTED (Lesson 10) | **PARTIAL** | |
+| AC-013 | Root `README.md` | Fresh-clone walkthrough — _____ | **IMPLEMENTED—UNVERIFIED** | |
+
 ## Planned (later lessons)
 
-Lesson 09: stabilization, concurrency of lifecycle commands, CI/CD and deployment.
+Lesson 10: CD workflow, Azure deployment, production migration, live smoke tests and final acceptance.
