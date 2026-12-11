@@ -12,10 +12,22 @@ namespace CampusEvents.Controllers;
 public class AdminUsersController : Controller
 {
 	private readonly UserManager<ApplicationUser> _userManager;
+	private readonly ILogger<AdminUsersController> _logger;
+	private readonly TimeProvider _timeProvider;
 
-	public AdminUsersController(UserManager<ApplicationUser> userManager)
+	public AdminUsersController(UserManager<ApplicationUser> userManager, ILogger<AdminUsersController> logger,
+		TimeProvider timeProvider)
 	{
 		_userManager = userManager;
+		_logger = logger;
+		_timeProvider = timeProvider;
+	}
+
+	// Actor = server-resolved principal (never a value from the POST body); target = stable user ID only.
+	private void Audit(string action, string targetId, string outcome)
+	{
+		_logger.LogSecurityEvent(action, _userManager.GetUserId(User), "User", targetId, outcome,
+			HttpContext.TraceIdentifier, _timeProvider.GetUtcNow());
 	}
 
 	[HttpGet]
@@ -51,6 +63,7 @@ public class AdminUsersController : Controller
 
 		if (await _userManager.IsInRoleAsync(user, RoleNames.Organizer))
 		{
+			Audit("OrganizerGrant", user.Id, "RefusedAlreadyOrganizer");
 			TempData["ErrorMessage"] = "This user already has Organizer access.";
 
 			return RedirectToAction(nameof(Index));
@@ -60,11 +73,13 @@ public class AdminUsersController : Controller
 
 		if (!result.Succeeded)
 		{
+			Audit("OrganizerGrant", user.Id, "Failed");
 			TempData["ErrorMessage"] = "Organizer access could not be granted.";
 
 			return RedirectToAction(nameof(Index));
 		}
 
+		Audit("OrganizerGrant", user.Id, "Succeeded");
 		TempData["StatusMessage"] = $"Organizer access was granted to {user.DisplayName}.";
 
 		return RedirectToAction(nameof(Index));
@@ -83,6 +98,7 @@ public class AdminUsersController : Controller
 
 		if (!await _userManager.IsInRoleAsync(user, RoleNames.Organizer))
 		{
+			Audit("OrganizerRemove", user.Id, "RefusedNotOrganizer");
 			TempData["ErrorMessage"] = "This user does not currently have Organizer access.";
 
 			return RedirectToAction(nameof(Index));
@@ -92,11 +108,13 @@ public class AdminUsersController : Controller
 
 		if (!result.Succeeded)
 		{
+			Audit("OrganizerRemove", user.Id, "Failed");
 			TempData["ErrorMessage"] = "Organizer access could not be removed.";
 
 			return RedirectToAction(nameof(Index));
 		}
 
+		Audit("OrganizerRemove", user.Id, "Succeeded");
 		TempData["StatusMessage"] = $"Organizer access was removed from {user.DisplayName}.";
 
 		return RedirectToAction(nameof(Index));

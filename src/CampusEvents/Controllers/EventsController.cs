@@ -1,6 +1,7 @@
 using CampusEvents.Data;
 using CampusEvents.Models;
 using CampusEvents.Security;
+using CampusEvents.Services;
 using CampusEvents.ViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -399,24 +400,33 @@ public class EventsController : Controller
 		var organizer = await _userManager.GetUserAsync(User);
 		if (organizer is null) return Challenge();
 
-		var eventItem = await _context.Events.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
-		if (eventItem is null) return EventNotFound();
+		// Lesson 9: Publish joins the shared Event-row lock, so it decides on the committed
+		// state left by any competing Edit/Cancel/Register, never on a stale read.
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id)
+		{
+			await transaction.RollbackAsync();
+			return EventNotFound();
+		}
 
 		if (eventItem.Status != EventStatus.Draft)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "Only a Draft Event can be published.";
 			return RedirectToAction(nameof(Manage));
 		}
 
-		var now = _timeProvider.GetLocalNow().DateTime;
-		if (eventItem.StartDateTime <= now)
+		if (eventItem.StartDateTime <= _timeProvider.GetLocalNow().DateTime)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "A Draft Event can be published only before its start date and time.";
 			return RedirectToAction(nameof(Manage));
 		}
 
 		eventItem.Status = EventStatus.Published;
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was published.";
 		return RedirectToAction(nameof(Manage));
 	}
@@ -429,18 +439,25 @@ public class EventsController : Controller
 		var organizer = await _userManager.GetUserAsync(User);
 		if (organizer is null) return Challenge();
 
-		var eventItem = await _context.Events.FirstOrDefaultAsync(item => item.Id == id && item.OrganizerId == organizer.Id);
-		if (eventItem is null) return EventNotFound();
+		// UC-005 stays owner-scoped: the dual-role Administrator exception does NOT apply here.
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id)
+		{
+			await transaction.RollbackAsync();
+			return EventNotFound();
+		}
 
 		if (eventItem.Status != EventStatus.Published)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "Only a Published Event can be cancelled.";
 			return RedirectToAction(nameof(Manage));
 		}
 
-		var now = _timeProvider.GetLocalNow().DateTime;
-		if (eventItem.StartDateTime <= now)
+		if (eventItem.StartDateTime <= _timeProvider.GetLocalNow().DateTime)
 		{
+			await transaction.RollbackAsync();
 			TempData["ErrorMessage"] = "A Published Event can be cancelled only before it starts.";
 			return RedirectToAction(nameof(Manage));
 		}
@@ -448,6 +465,7 @@ public class EventsController : Controller
 		// Cancellation preserves the record; only the status changes.
 		eventItem.Status = EventStatus.Cancelled;
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was cancelled.";
 		return RedirectToAction(nameof(Manage));
 	}
@@ -541,12 +559,22 @@ public class EventsController : Controller
 			.AsNoTracking()
 			.Where(eventItem => eventItem.Id == id &&
 				(eventItem.OrganizerId == organizer.Id || hasAdministratorAccess))
-			.Select(eventItem => new { eventItem.Id, eventItem.Title, eventItem.Capacity })
+			.Select(eventItem => new { eventItem.Id, eventItem.Title, eventItem.Capacity, eventItem.OrganizerId })
 			.SingleOrDefaultAsync();
 
 		if (eventInfo is null)
 		{
+			// Missing and foreign look the same to the browser; the log records only identifiers.
+			_logger.LogSecurityEvent("RosterRead", organizer.Id, "Event", id.ToString(), "DeniedOrMissing",
+				HttpContext.TraceIdentifier, _timeProvider.GetUtcNow());
 			return EventNotFound();
+		}
+
+		if (eventInfo.OrganizerId != organizer.Id)
+		{
+			// Dual-role (Organizer + Administrator) cross-owner read: allowed by UC-006, but audited.
+			_logger.LogSecurityEvent("ForeignRosterRead", organizer.Id, "Event", eventInfo.Id.ToString(), "Succeeded",
+				HttpContext.TraceIdentifier, _timeProvider.GetUtcNow());
 		}
 
 		var participants = await _context.Registrations
@@ -578,15 +606,12 @@ public class EventsController : Controller
 	// Helpers
 	// ---------------------------------------------------------------------
 
-	// Loads an owned Event under an update lock held until the caller's transaction ends.
-	// The interpolated values are sent as SQL parameters.
-	private Task<Event?> LoadOwnedEventForUpdateAsync(int id, string organizerId)
+	// Loads the Event under the shared update lock (held until the caller's transaction ends),
+	// THEN applies the trusted owner check. Missing and foreign Events look identical (null).
+	private async Task<Event?> LoadOwnedEventForUpdateAsync(int id, string organizerId)
 	{
-		return _context.Events.FromSqlInterpolated($@"
-				SELECT *
-				FROM [Events] WITH (UPDLOCK, HOLDLOCK)
-				WHERE [Id] = {id}
-				  AND [OrganizerId] = {organizerId}").SingleOrDefaultAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		return eventItem?.OrganizerId == organizerId ? eventItem : null;
 	}
 
 	private async Task PopulateCategoryOptionsAsync(EventInputModel model)
